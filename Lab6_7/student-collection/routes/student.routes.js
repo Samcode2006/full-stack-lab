@@ -1,33 +1,27 @@
-const express = require('express'); 
-const Student = require('../models/student');
+const express = require("express");
+const Student = require("../models/student");
+
 const router = express.Router();
 
 //POST - Create new student
 
-router.post("/", async(req,res)=> {
-    try{
-        const student = new Student({
-            studentId: req.body.studentId,
-            name: req.body.name,
-            department: req.body.department,
-            age: req.body.age
-        });
-        const savedStudent = await student.save();
-        res.status(201).json({ message:'Student Created Successfully', student:savedStudent});
-    } catch(error) {
-        res.status(500).json({ message:'Failed student creation', error: error.message});
+router.post("/", async (req, res) => {
+    try {
+        const student = await Student.create(req.body);
+        res.status(201).json(student);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
     }
 });
 
-
 //GET - Read all the students
 
-router.get("/", async(req,res)=> {
-    try{
+router.get("/", async (req, res) => {
+    try {
         const students = await Student.find();
-        res.status(200).json({ message:'Students retrived', count:students.length, students:students});
-    } catch(error) {
-        res.status(500).json({ message:'Failed to get', error: error.message});
+        res.json(students);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
 });
 
@@ -38,30 +32,35 @@ router.put("/:id", async (req, res) => {
         const student = await Student.findOneAndUpdate(
             { studentId: Number(req.params.id) },
             req.body,
-            { new: true, runValidators: true });
+            { new: true, runValidators: true }
+        );
 
-        if (!student) 
-            return res.status(404).json({message: "Student not found"});
-        
-        res.status(200).json({ message: "Student updated successfully", student: student});
+        if (!student) {
+            return res.status(404).json({ message: "Student not found" });
+        }
 
+        res.json(student);
     } catch (error) {
-        res.status(400).json({ message: "Failed to update student", error: error.message});
+        res.status(400).json({ message: error.message });
     }
 });
-
 
 //DELETE - delete a student using studentId
 
 router.delete("/:id", async (req, res) => {
     try {
-        const student = await Student.findOneAndDelete({studentId: Number(req.params.id)});
-        if (!student) 
-            return res.status(404).json({message: "Student not found"});
-        
-        res.status(200).json({message: "Student deleted successfully",student: student});
+        const student = await Student.findOneAndDelete({
+            studentId: Number(req.params.id)
+        });
+
+        if (!student) {
+            return res.status(404).json({ message: "Student not found" });
+        }
+
+        res.json(student);
     } catch (error) {
-        res.status(500).json({message: "Failed to delete student",error: error.message});
+        res.status(500).json({ message: error.message });
     }
 });
+
 module.exports = router;

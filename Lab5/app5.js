@@ -5,6 +5,4 @@ const userRoutes = require('./validation-demo/routes/userRoutes');
 app.use(express.json());
 app.use('/user', userRoutes);
 
-app.listen(3000, () => {
-    console.log('Server running at http://localhost:3000');
-});
+app.listen(3000, () => {console.log('Server running at http://localhost:3000');});
