@@ -18,6 +18,46 @@ This repository contains practical labs covering backend development with Node.j
 | Lab 11 | Managing login sessions, protecting routes, tracking profile visits, and logging out |
 | Lab 12 | Token-based authentication with JSON Web Tokens (JWT) and protected routes |
 
+## APIs, HTTP, and Postman
+
+### What is an API?
+
+An **API (Application Programming Interface)** defines a set of endpoints and rules that allow different software applications to communicate. In these labs, the Express server exposes a **REST-style web API** over HTTP: a client sends a request to a URL (such as `/students` or `/login`), and the server processes it and sends back a response—usually in **JSON** format.
+
+### Why Postman is used
+
+A web browser’s address bar can easily make `GET` requests, but backend APIs also rely on `POST`, `PUT`, and `DELETE` requests, custom headers, and JSON request bodies. **Postman** is an API client used to test and inspect endpoints directly without needing a frontend UI:
+
+- **Choosing HTTP methods**: Send `GET`, `POST`, `PUT`, and `DELETE` requests to routes such as the student CRUD API in Labs 6–7.
+- **Sending JSON payloads**: Attach raw JSON data in the request body (with `Content-Type: application/json`), which Express parses via `app.use(express.json())` into `req.body`.
+- **Testing authentication**: Postman automatically stores and resends session cookies (such as `connect.sid` in Labs 9–11) and lets you attach `Authorization: Bearer <token>` headers for JWT-protected routes in Lab 12.
+- **Inspecting responses**: View exact HTTP status codes, headers, and JSON/text responses returned by the server.
+
+### HTTP methods and CRUD
+
+Web APIs map standard HTTP methods to database **CRUD** (Create, Read, Update, Delete) operations, as seen in Lab 6–7:
+
+| HTTP method | CRUD operation | Example in these labs |
+|---|---|---|
+| `POST` | Create | Add a new student (`POST /`), register or log in a user |
+| `GET` | Read | Fetch all students (`GET /`) or access `/profile` |
+| `PUT` | Update | Update an existing student by ID (`PUT /:id`) |
+| `DELETE` | Delete | Remove a student by ID (`DELETE /:id`) |
+
+### Common HTTP status codes
+
+Status codes tell the client whether a request succeeded or why it failed:
+
+- **`200 OK`** — Request succeeded (default for `res.json()` and `res.send()`).
+- **`201 Created`** — A new resource was created, such as a student record in Labs 6–7 or a registered user in Lab 8.
+- **`400 Bad Request`** — The client sent invalid data or failed schema/input validation.
+- **`401 Unauthorized`** — Authentication is missing or invalid (wrong credentials, no active session, or a missing/invalid/expired JWT).
+- **`403 Forbidden`** — The user is authenticated, but does not have permission for the resource (e.g., a regular user requesting `/admin` in Lab 10).
+- **`404 Not Found`** — The route or requested record does not exist (Lab 3 catch-all handler and missing student IDs in Labs 6–7).
+- **`409 Conflict`** — Request conflicts with existing data, such as registering a username that already exists in Lab 8.
+- **`429 Too Many Requests`** — Returned by `express-rate-limit` in Lab 3 when a client exceeds the allowed request limit.
+- **`500 Internal Server Error`** — An unexpected server or database error occurred.
+
 ## Node.js and Express
 
 **Node.js** is a JavaScript runtime that lets JavaScript run outside the browser, including on a server. It provides the environment for running these lab applications.
@@ -93,7 +133,22 @@ const userRoutes = require("./routes/userRoutes");
 app.use("/users", userRoutes);
 ```
 
-## Mongoose schemas and models
+## MongoDB, Mongoose, and environment variables
+
+### What is MongoDB?
+
+**MongoDB** is a NoSQL, document-oriented database. Instead of storing records in fixed tables with rows and columns like a relational (SQL) database, MongoDB stores data as flexible, JSON-like documents (stored internally as BSON) grouped into **collections** (for example, `students` or `users`).
+
+### MongoDB vs. Mongoose
+
+- **MongoDB** is the database server that stores and retrieves documents.
+- **Mongoose** is an **ODM (Object Data Modeling)** library for Node.js that connects to MongoDB (`mongoose.connect()`), enforces structure and validation through schemas, and gives JavaScript models convenient query methods such as `create()`, `find()`, `findOne()`, `findOneAndUpdate()`, and `findOneAndDelete()`.
+
+### Environment variables (`.env`)
+
+Sensitive values such as database connection strings (`MONGO_URI`), session secrets (`SESSION_SECRET`), and token signing keys (`JWT_SECRET`) should not be hardcoded in source files. Placing them in a `.env` file (excluded via `.gitignore`) and loading them with `require("dotenv").config()` exposes them safely on `process.env`.
+
+### Mongoose schemas and models
 
 A **schema** describes the shape and rules for documents in a MongoDB collection. It can define fields, their data types, and rules such as `required` or `unique`.
 
@@ -114,12 +169,25 @@ const Student = mongoose.model("Student", studentSchema);
 
 Here, `studentSchema` defines the expected student fields and validation rules. `Student` is the model used by routes to interact with student documents in MongoDB. For example, `Student.create()` adds a document and `Student.find()` retrieves documents.
 
-## Token-based authentication (JWT)
+## Authentication, authorization, and security
 
-In Lab 12 (`Lab12/webToken`), authentication is stateless using **JSON Web Tokens (JWT)** instead of server-side sessions:
+### Authentication vs. Authorization
 
-1. **Login (`POST /login`)**: After verifying the user's credentials with `bcryptjs`, the server signs a token containing user claims (such as `id` and `username`) using `jwt.sign()` and a secret from `process.env.JWT_SECRET`.
-2. **Protected routes (`GET /profile`)**: The client sends the token in the `Authorization` header (`Bearer <token>`). The server extracts the token and verifies it with `jwt.verify()`. If the token is missing, invalid, or expired, the server responds with `401`.
+- **Authentication** verifies *who* the user is—checking a username and password during `/login`, verifying an active session, or validating a JWT.
+- **Authorization** checks *what* an authenticated user is allowed to do. For example, in Lab 10, both `admin` and `user` roles can log in (`401` if not logged in), but only a user with `role === "admin"` can access `/admin` (others receive `403 Forbidden`).
+
+### Password hashing (`bcryptjs`)
+
+Passwords should never be stored in plain text. In Labs 8–10 and 12, `bcrypt.hash(password, 10)` runs a one-way cryptographic hash with a generated salt (cost factor `10`) before saving to MongoDB. During login, `bcrypt.compare(password, user.passwordHash)` checks whether the entered password produces the same hash without ever decrypting the stored value.
+
+### Rate limiting
+
+**Rate limiting** restricts how many requests a single client can send within a time window. In Lab 3, `express-rate-limit` allows up to 5 requests per minute (`windowMs: 1 * 60 * 1000`, `max: 5`) to help protect endpoints against abuse and automated brute-force traffic.
+
+### Sessions vs. JSON Web Tokens (stateful vs. stateless)
+
+- **Session-based authentication (Labs 9–11)**: When a user logs in, the server stores session data (such as `req.session.user` and `req.session.visits`) on the server and sends a session ID cookie (`connect.sid`) to the client. Subsequent requests automatically include that cookie so the server can look up the session. Logging out destroys the server session with `req.session.destroy()` and removes the cookie with `res.clearCookie("connect.sid")`.
+- **Token-based authentication with JWT (Lab 12)**: Authentication is **stateless**—the server does not store session state in memory. After verifying credentials on `POST /login`, the server signs a **JSON Web Token (JWT)** containing user claims (`id`, `username`) and an expiration (`expiresIn: "1h"`) using `process.env.JWT_SECRET`. For protected routes such as `GET /profile`, the client sends the token in the `Authorization` header (`Bearer <token>`), and the server verifies it with `jwt.verify()`. If the token is missing, invalid, or expired, the server responds with `401`.
 
 ```js
 const token = jwt.sign(
