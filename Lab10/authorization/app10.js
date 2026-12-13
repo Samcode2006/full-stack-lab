@@ -31,13 +31,10 @@ async function createUsers() {
         { username: "admin", password: "admin123", role: "admin" },
         { username: "rahul", password: "rahul123", role: "user" }
     ];
-
     for (const u of users) {
         const exists = await User.findOne({ username: u.username });
-
         if (!exists) {
             const hash = await bcrypt.hash(u.password, 10);
-
             await User.create({
                 username: u.username,
                 passwordHash: hash,
@@ -50,40 +47,30 @@ async function createUsers() {
 // LOGIN
 app.post("/login", async (req, res) => {
     const { username, password } = req.body;
-
     const user = await User.findOne({ username });
 
-    if (!user || !await bcrypt.compare(password, user.passwordHash)) {
+    if (!user || !await bcrypt.compare(password, user.passwordHash)) 
         return res.status(401).send("Invalid username or password");
-    }
-
     req.session.user = {
         username: user.username,
         role: user.role
     };
-
     res.send("Login successful");
 });
 
 // ADMIN ROUTE
 app.get("/admin", (req, res) => {
-    if (!req.session.user) {
+    if (!req.session.user) 
         return res.status(401).send("Please login first");
-    }
-
-    if (req.session.user.role !== "admin") {
+    if (req.session.user.role !== "admin") 
         return res.status(403).send("Access denied");
-    }
-
     res.send("Welcome Admin! You have full access.");
 });
 
 // USER ROUTE
 app.get("/user", (req, res) => {
-    if (!req.session.user) {
+    if (!req.session.user) 
         return res.status(401).send("Please login first");
-    }
-
     res.send("Welcome User! You can view the resources.");
 });
 
@@ -99,12 +86,7 @@ app.post("/logout", (req, res) => {
 async function startServer() {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("MongoDB Connected");
-
     await createUsers();
-
-    app.listen(3000, () => {
-        console.log("Server running on port 3000");
-    });
+    app.listen(3000, () => {console.log("Server running on port 3000");});
 }
-
 startServer();

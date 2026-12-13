@@ -1,4 +1,3 @@
-
 const express = require("express");
 const session = require("express-session");
 
@@ -15,9 +14,8 @@ app.use(session({
 
 // Check Login
 function checkLogin(req, res, next) {
-    if (!req.session.user) {
+    if (!req.session.user) 
         return res.status(401).send("Please login first");
-    }
     next();
 }
 
@@ -25,20 +23,17 @@ function checkLogin(req, res, next) {
 app.post("/login", (req, res) => {
     const { username, password } = req.body;
 
-    if (username !== "rahul" || password !== "rahul123") {
+    if (username !== "rahul" || password !== "rahul123") 
         return res.status(401).send("Invalid username or password");
-    }
 
     req.session.user = username;
     req.session.visits = 0;
-
     res.send("Login successful");
 });
 
 // PROFILE
 app.get("/profile", checkLogin, (req, res) => {
     req.session.visits++;
-
     res.json({
         message: "Welcome to your profile",
         username: req.session.user,
